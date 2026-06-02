@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  name         String
+  role         String     @default("user")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  campaigns    Campaign[]
+  templates    Template[]
+  assets       Asset[]
+  settings     Settings?
+}
+
+model Settings {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  smtpHost     String   @default("smtp.ionos.com")
+  smtpPort     Int      @default(587)
+  smtpUser     String   @default("")
+  smtpPass     String   @default("")
+  smtpFrom     String   @default("")
+  smtpFromName String   @default("")
+  batchSize    Int      @default(50)
+  delayMs      Int      @default(1000)
+  unsubscribeUrl String @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Template {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  subject     String     @default("")
+  previewText String     @default("")
+  blocks      String     @default("[]")
+  html        String     @default("")
+  thumbnail   String     @default("")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  campaigns   Campaign[]
+}
+
+model ContactList {
+  id        String    @id @default(uuid())
+  name      String
+  contacts  Contact[]
+  campaigns Campaign[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Contact {
+  id            String       @id @default(uuid())
+  email         String
+  firstName     String       @default("")
+  lastName      String       @default("")
+  company       String       @default("")
+  tags          String       @default("[]")
+  unsubscribed  Boolean      @default(false)
+  bounced       Boolean      @default(false)
+  listId        String
+  list          ContactList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+  emailLogs     EmailLog[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([email, listId])
+}
+
+model Campaign {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId      String?
+  template        Template?    @relation(fields: [templateId], references: [id])
+  listId          String?
+  list            ContactList? @relation(fields: [listId], references: [id])
+  name            String
+  subject         String
+  previewText     String       @default("")
+  fromName        String       @default("")
+  fromEmail       String       @default("")
+  status          String       @default("draft")
+  scheduledAt     DateTime?
+  sentAt          DateTime?
+  totalRecipients Int          @default(0)
+  sentCount       Int          @default(0)
+  failedCount     Int          @default(0)
+  openCount       Int          @default(0)
+  emailLogs       EmailLog[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model EmailLog {
+  id         String    @id @default(uuid())
+  campaignId String
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id])
+  email      String
+  status     String    @default("pending")
+  messageId  String    @default("")
+  error      String    @default("")
+  trackingId String    @unique @default(uuid())
+  openedAt   DateTime?
+  sentAt     DateTime?
+  failedAt   DateTime?
+  retryCount Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Asset {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  url       String
+  type      String   @default("image")
+  size      Int      @default(0)
+  mimeType  String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model QueueJob {
+  id          String   @id @default(uuid())
+  campaignId  String
+  payload     String
+  status      String   @default("pending")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+  error       String   @default("")
+  processAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
